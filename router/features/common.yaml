@@ -11,6 +11,12 @@ button:
     icon: mdi:restart
     entity_category: config
 
+  # Reboots into safe mode: no zero-cross ISR, so OTA works with mains on
+  - platform: safe_mode
+    name: "Safe Mode Boot"
+    icon: mdi:restart-alert
+    entity_category: config
+
 sensor:
   # Device uptime
   - platform: uptime

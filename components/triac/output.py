@@ -5,7 +5,7 @@
 import esphome.codegen as cg
 import esphome.config_validation as cv
 from esphome import pins
-from esphome.components import output
+from esphome.components import esp32, output
 from esphome.const import CONF_ID, CONF_MAX_POWER, CONF_MIN_POWER
 
 CODEOWNERS = ["@ghisch"]
@@ -73,9 +73,13 @@ async def to_code(config):
     if config[CONF_SEMI_PERIOD] > 0:
         cg.add(var.set_semi_period_override(config[CONF_SEMI_PERIOD]))
 
-    # Add required build flags for IRAM safety (also added by zero_cross, but just in case)
-    cg.add_build_flag("-DCONFIG_ARDUINO_ISR_IRAM=1")
-    cg.add_build_flag("-DCONFIG_GPTIMER_ISR_HANDLER_IN_IRAM=1")
-    cg.add_build_flag("-DCONFIG_GPTIMER_CTRL_FUNC_IN_IRAM=1")
-    cg.add_build_flag("-DCONFIG_GPTIMER_ISR_IRAM_SAFE=1")
-    cg.add_build_flag("-DCONFIG_GPIO_CTRL_FUNC_IN_IRAM=1")
+    # on_zero_cross() runs inside the IRAM zero-cross ISR and calls
+    # gptimer_set_raw_count() / gptimer_set_alarm_action(). Without this option
+    # the linker keeps them in flash, and any flash write (OTA, NVS) panics.
+    # Compiler -D flags do not change linker placement: use real sdkconfig options.
+    esp32.add_idf_sdkconfig_option("CONFIG_GPTIMER_CTRL_FUNC_IN_IRAM", True)
+    # Keep the alarm ISR running during flash writes so the gate fires on time.
+    esp32.add_idf_sdkconfig_option("CONFIG_GPTIMER_ISR_CACHE_SAFE", True)
+    # Recent ESPHome releases leave esp_driver_gptimer out of Arduino builds.
+    if hasattr(esp32, "include_builtin_idf_component"):
+        esp32.include_builtin_idf_component("esp_driver_gptimer")

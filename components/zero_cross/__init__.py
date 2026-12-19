@@ -35,10 +35,3 @@ async def to_code(config):
 
     pin = await cg.gpio_pin_expression(config[CONF_PIN])
     cg.add(var.set_pin(pin))
-
-    # Add required build flags for IRAM safety
-    cg.add_build_flag("-DCONFIG_ARDUINO_ISR_IRAM=1")
-    cg.add_build_flag("-DCONFIG_GPTIMER_ISR_HANDLER_IN_IRAM=1")
-    cg.add_build_flag("-DCONFIG_GPTIMER_CTRL_FUNC_IN_IRAM=1")
-    cg.add_build_flag("-DCONFIG_GPTIMER_ISR_IRAM_SAFE=1")
-    cg.add_build_flag("-DCONFIG_GPIO_CTRL_FUNC_IN_IRAM=1")

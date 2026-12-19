@@ -9,7 +9,7 @@ A set of ESPHome external components for high-performance TRIAC/SSR dimming, bas
 | # | Optimization | Description |
 |---|--------------|-------------|
 | 1 | **Event-driven timer** | Uses `gptimer` alarms instead of fixed 50µs polling |
-| 2 | **IRAM-safe functions** | Inlined gptimer functions work during flash operations (OTA) |
+| 2 | **IRAM-safe functions** | gptimer control functions placed in IRAM via sdkconfig, so they work during flash operations (OTA) |
 | 3 | **Direct GPIO access** | Uses `gpio_ll_set_level()` for fastest switching |
 | 4 | **Pre-computed LUT** | 200-entry firing delay lookup table with interpolation |
 | 5 | **Smart scheduling** | Timer only wakes up when triac needs to fire |
@@ -123,19 +123,20 @@ number:
           level: !lambda "return x / 100.0;"
 ```
 
-## Build Flags
+## ESP-IDF Options
 
-The following build flags are **automatically added** by the components:
+The `triac` component sets these ESP-IDF sdkconfig options automatically:
 
 ```ini
--DCONFIG_ARDUINO_ISR_IRAM=1
--DCONFIG_GPTIMER_ISR_HANDLER_IN_IRAM=1
--DCONFIG_GPTIMER_CTRL_FUNC_IN_IRAM=1
--DCONFIG_GPTIMER_ISR_IRAM_SAFE=1
--DCONFIG_GPIO_CTRL_FUNC_IN_IRAM=1
+CONFIG_GPTIMER_CTRL_FUNC_IN_IRAM=y
+CONFIG_GPTIMER_ISR_CACHE_SAFE=y
 ```
 
-These flags ensure IRAM safety - the dimmer will continue working correctly during flash operations (OTA updates, file system writes, etc.).
+The zero-cross ISR calls `gptimer_set_raw_count()` and `gptimer_set_alarm_action()`. The first option puts these functions in IRAM. Without it they stay in flash, and the chip panics when a zero-cross edge arrives during a flash write (OTA, NVS). The second option keeps the gate alarm working during flash writes.
+
+Compiler `-D` flags cannot do this, because they do not change linker placement. Do not add `-DCONFIG_GPTIMER_*` build flags: `-DCONFIG_GPTIMER_ISR_IRAM_SAFE` collides with the ESP-IDF alias and breaks the build.
+
+To check a build, run `nm` on `firmware.elf`. Both functions must have addresses in `0x4037xxxx`, not `0x42xxxxxx`.
 
 ## Hardware Requirements
 
