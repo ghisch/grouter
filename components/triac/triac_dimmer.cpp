@@ -81,9 +81,8 @@ void TriacDimmer::setup() {
   timer_config.direction = GPTIMER_COUNT_UP;
   timer_config.resolution_hz = 1000000;  // 1MHz resolution = 1µs precision
   timer_config.flags.intr_shared = true;
-#if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(5, 3, 0)
-  timer_config.flags.backup_before_sleep = false;
-#endif
+  // Zero-init keeps the timer power domain on in sleep (allow_pd = 0 in IDF 5.4+,
+  // which replaced backup_before_sleep, removed in IDF 6).
 
   esp_err_t err = gptimer_new_timer(&timer_config, &this->fire_timer_);
   if (err != ESP_OK) {
