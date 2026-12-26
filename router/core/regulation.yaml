@@ -47,11 +47,16 @@ script:
           constexpr double threshold_2 = ${thresholds_relay_2};
           constexpr double threshold_3 = ${thresholds_relay_3};
 
-          // Snap to relay thresholds when close from below
+          // Snap to relay thresholds when close from below, only while rising.
+          // Snapping a falling level cancels small downward corrections and holds
+          // the level at the threshold, so the relay countdown never resets and the
+          // relay toggles on every small import/export swing.
           constexpr double snap_margin = 1.0;
-          if (new_level > threshold_1 - snap_margin && new_level < threshold_1) new_level = threshold_1;
-          if (new_level > threshold_2 - snap_margin && new_level < threshold_2) new_level = threshold_2;
-          if (new_level > threshold_3 - snap_margin && new_level < threshold_3) new_level = threshold_3;
+          if (delta > 0) {
+            if (new_level > threshold_1 - snap_margin && new_level < threshold_1) new_level = threshold_1;
+            if (new_level > threshold_2 - snap_margin && new_level < threshold_2) new_level = threshold_2;
+            if (new_level > threshold_3 - snap_margin && new_level < threshold_3) new_level = threshold_3;
+          }
 
           // Read countdowns from globals (not sensor state - avoids filter issues)
           double cd1 = id(g_cd1);
