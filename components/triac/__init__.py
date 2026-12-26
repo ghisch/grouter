@@ -7,5 +7,4 @@ import esphome.codegen as cg
 CODEOWNERS = ["@ghisch"]
 DEPENDENCIES = ["zero_cross"]
 
-# Only ESP32 is supported
 triac_ns = cg.esphome_ns.namespace("triac")

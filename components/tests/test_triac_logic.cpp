@@ -186,9 +186,9 @@ TEST(firing_delay_partial) {
 }
 
 TEST(firing_delay_minimum_enforcement) {
-  // Even at high duty cycles, we should enforce minimum delay
+  // calculate_firing_delay() does not clamp: on_zero_cross() applies PHASE_DELAY_MIN_US.
   uint16_t delay = calculate_firing_delay(0.99f, 10000);
-  // 99% duty = 1% delay = 100µs, but we enforce PHASE_DELAY_MIN_US = 90µs
+  // 99% duty = 1% delay = 100µs, which is already above PHASE_DELAY_MIN_US = 90µs.
   ASSERT_TRUE(delay >= PHASE_DELAY_MIN_US || delay == 0);
 }
 

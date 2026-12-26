@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Zero-Cross Detection Component for ESPHome
-// Using modern ESP-IDF 5.x GPIO interrupt API
+// Uses the ESP-IDF GPIO interrupt API
 
 #include "zero_cross.h"
 #include "esphome/core/log.h"
@@ -13,7 +13,6 @@ namespace zero_cross {
 
 static const char *const TAG = "zero_cross";
 
-// Static spinlock initialization
 portMUX_TYPE ZeroCrossComponent::spinlock_ = portMUX_INITIALIZER_UNLOCKED;
 
 void ZeroCrossComponent::setup() {
@@ -29,7 +28,7 @@ void ZeroCrossComponent::setup() {
   io_conf.mode = GPIO_MODE_INPUT;
   io_conf.pin_bit_mask = (1ULL << this->pin_num_);
   io_conf.pull_down_en = GPIO_PULLDOWN_DISABLE;
-  io_conf.pull_up_en = GPIO_PULLUP_ENABLE;  // Enable pull-up to avoid floating
+  io_conf.pull_up_en = GPIO_PULLUP_ENABLE;
 
   esp_err_t err = gpio_config(&io_conf);
   if (err != ESP_OK) {
@@ -45,7 +44,6 @@ void ZeroCrossComponent::setup() {
     return;
   }
 
-  // Add ISR handler for this pin
   err = gpio_isr_handler_add(this->pin_num_, &ZeroCrossComponent::gpio_isr, this);
   if (err != ESP_OK) {
     ESP_LOGE(TAG, "Failed to add ISR handler: %s", esp_err_to_name(err));
@@ -125,8 +123,8 @@ void IRAM_ATTR ZeroCrossComponent::gpio_isr(void *arg) {
       self->call_callbacks(self->delay_until_zero_);
     }
   } else {
-    // Invalid timing - might be noise or second edge in same pulse
-    // Don't reset stability immediately, allow some tolerance
+    // Invalid timing - might be noise or second edge in same pulse.
+    // Only the counter drops: stable_ is never reset to false once set.
     if (self->stable_count_ > 0) {
       self->stable_count_--;
     }
@@ -134,7 +132,6 @@ void IRAM_ATTR ZeroCrossComponent::gpio_isr(void *arg) {
 }
 
 void IRAM_ATTR ZeroCrossComponent::call_callbacks(int16_t delay) {
-  // Read callback count with spinlock (quick read)
   portENTER_CRITICAL_ISR(&spinlock_);
   size_t count = this->callback_count_;
   portEXIT_CRITICAL_ISR(&spinlock_);

@@ -18,13 +18,13 @@ external_components:
   - source:
       type: git
       url: https://github.com/ghisch/grouter
-      ref: refactor/complete-restructure  # TODO: change to main before merging
+      # DEBT(no-ticket): pinned to the feature branch. Change to main when it merges.
+      ref: refactor/complete-restructure
       path: components
     components: [zero_cross, triac]
     # Fetch on every build so component fixes apply at once (default is 1d)
     refresh: 0d
 
-# Import all components
 packages:
   substitutions: !include core/substitutions.yaml
   globals: !include core/globals.yaml

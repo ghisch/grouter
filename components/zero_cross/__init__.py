@@ -10,7 +10,6 @@ from esphome.const import CONF_ID, CONF_PIN
 CODEOWNERS = ["@ghisch"]
 DEPENDENCIES = []
 
-# Only ESP32 is supported
 MULTI_CONF = True
 
 zero_cross_ns = cg.esphome_ns.namespace("zero_cross")

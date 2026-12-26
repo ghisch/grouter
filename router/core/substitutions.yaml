@@ -45,7 +45,7 @@ substitutions:
   # --------------------------------------------------------------------------
   # Regulation Parameters
   # --------------------------------------------------------------------------
-  # Total load power in watts (used for delta calculation)
+  # Divisor in the regulation step: delta = -(grid - target) * reactivity / divisor
   regulation_power_divisor: "3000"
   # Fallback regulation interval in seconds (primary is on_value trigger)
   regulation_interval: "10"

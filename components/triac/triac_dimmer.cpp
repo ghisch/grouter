@@ -1,15 +1,7 @@
 // SPDX-License-Identifier: MIT
 // High-Performance TRIAC Dimmer for ESPHome
 // Based on MycilaDimmer optimizations by Mathieu Carbou
-//
-// Performance optimizations implemented:
-// 1. Event-driven timer with gptimer alarms (not fixed 50µs polling)
-// 2. Direct GPIO access via gpio_ll_set_level()
-// 3. Pre-computed 200-entry firing delay LUT with interpolation
-// 4. Smart scheduling - only fires when needed
-// 5. Spinlock protection for ISR-safe data access
-// 6. 1µs precision (1MHz timer resolution)
-// 7. Minimum gate delay enforcement (~90µs)
+// Design notes: see the TriacDimmer class documentation in triac_dimmer.h.
 
 #include "triac_dimmer.h"
 #include "esphome/core/log.h"
@@ -24,7 +16,6 @@ namespace triac {
 
 static const char *const TAG = "triac";
 
-// Static member initialization
 portMUX_TYPE TriacDimmer::spinlock_ = portMUX_INITIALIZER_UNLOCKED;
 
 // Pre-computed firing delay lookup table (from MycilaDimmer)
@@ -70,10 +61,8 @@ void TriacDimmer::setup() {
   io_conf.pull_up_en = GPIO_PULLUP_DISABLE;
   gpio_config(&io_conf);
 
-  // Ensure gate starts LOW
   gpio_set_level(this->gate_pin_num_, 0);
 
-  // Initialize the fire timer using ESP-IDF 5.x gptimer API
   ESP_LOGD(TAG, "Initializing fire timer...");
 
   gptimer_config_t timer_config = {};
@@ -110,7 +99,6 @@ void TriacDimmer::setup() {
     return;
   }
 
-  // Register with zero-cross component
   this->register_with_zero_cross();
 
   this->enabled_ = true;
@@ -136,7 +124,7 @@ void TriacDimmer::dump_config() {
   LOG_FLOAT_OUTPUT(this);
 }
 
-// Static IRAM callback wrapper - avoids std::function which is not IRAM-safe
+// WHY: raw function pointer wrapper, because std::function is not IRAM-safe in an ISR.
 void IRAM_ATTR TriacDimmer::zero_cross_callback_wrapper(void *arg, int16_t delay_until_zero) {
   auto *self = static_cast<TriacDimmer *>(arg);
   if (self != nullptr) {
@@ -150,7 +138,6 @@ void TriacDimmer::register_with_zero_cross() {
     return;
   }
 
-  // Use raw function pointer for IRAM safety (no std::function)
   this->zero_cross_->register_callback(&TriacDimmer::zero_cross_callback_wrapper, this);
 
   ESP_LOGD(TAG, "Registered with zero-cross component");
@@ -167,7 +154,6 @@ uint16_t TriacDimmer::get_semi_period() const {
 }
 
 void TriacDimmer::write_state(float state) {
-  // Clamp and apply power limit
   float clamped = std::max(0.0f, std::min(state, this->power_limit_));
   this->duty_cycle_ = clamped;
 
@@ -175,12 +161,10 @@ void TriacDimmer::write_state(float state) {
 }
 
 void TriacDimmer::apply_duty_cycle() {
-  // Apply min/max remapping
   float mapped = this->get_duty_cycle_mapped();
 
   uint16_t semi_period = this->get_semi_period();
 
-  // Calculate firing duty cycle (with optional power LUT)
   if (this->power_lut_enabled_ && semi_period > 0) {
     if (mapped <= 0.0f) {
       this->duty_cycle_fire_ = 0.0f;
@@ -192,11 +176,9 @@ void TriacDimmer::apply_duty_cycle() {
       this->duty_cycle_fire_ = 1.0f - static_cast<float>(delay) / static_cast<float>(semi_period);
     }
   } else {
-    // Linear mode (no LUT)
     this->duty_cycle_fire_ = mapped;
   }
 
-  // Calculate firing delay
   portENTER_CRITICAL(&spinlock_);
   if (this->duty_cycle_fire_ <= 0.0f) {
     this->firing_delay_ = UINT16_MAX;  // Off
@@ -217,7 +199,6 @@ uint16_t TriacDimmer::lookup_firing_delay(float duty_cycle, uint16_t semi_period
   uint32_t slot = duty * FIRING_DELAYS_SCALE + (FIRING_DELAYS_SCALE >> 1);
   uint32_t index = slot >> 16;
 
-  // Bounds check
   if (index >= FIRING_DELAYS_LEN - 1) {
     index = FIRING_DELAYS_LEN - 2;
   }
@@ -274,8 +255,7 @@ void IRAM_ATTR TriacDimmer::on_zero_cross(int16_t delay_until_zero) {
   // Reset timer counter to start fresh from this zero-cross
   gptimer_set_raw_count(this->fire_timer_, 0);
 
-  // Set alarm to fire at the calculated delay
-  // Note: alarm_config must be in stack (internal RAM) for ISR safety
+  // WHY: alarm_config stays on the stack (internal RAM), because flash data is not ISR-safe.
   gptimer_alarm_config_t alarm_config = {};
   alarm_config.alarm_count = actual_delay;
   alarm_config.reload_count = 0;

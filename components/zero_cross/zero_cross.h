@@ -17,7 +17,6 @@ namespace zero_cross {
 // Receives: user_arg, delay_until_zero (in microseconds)
 typedef void (*ZeroCrossCallbackFn)(void *arg, int16_t delay_until_zero);
 
-// Callback entry structure
 struct ZeroCrossCallbackEntry {
   ZeroCrossCallbackFn fn{nullptr};
   void *arg{nullptr};
@@ -67,7 +66,6 @@ class ZeroCrossComponent : public Component {
   ZeroCrossCallbackEntry callbacks_[MAX_CALLBACKS];
   volatile size_t callback_count_{0};
 
-  // Spinlock for thread safety
   static portMUX_TYPE spinlock_;
 
   // Estimated delay from edge detection to actual zero crossing
