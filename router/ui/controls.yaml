@@ -69,6 +69,13 @@ number:
             const double t2 = ${thresholds_relay_2};
             const double t3 = ${thresholds_relay_3};
 
+            // Map the level inside [lo, hi) to a 0-100 % dimmer opening.
+            // WHY: thresholds are 33.3 / 66.6, not exact thirds, so a fixed
+            // "3 * level - 100" gives -0.1 % at 33.3 and only 99.9 % at the top.
+            auto opening = [](double level, double lo, double hi) {
+              return std::max(0.0, std::min(100.0, (level - lo) / (hi - lo) * 100.0));
+            };
+
             if (level >= t3) {
               // 100%: All relays ON
               id(relay_1).turn_on();
@@ -85,7 +92,7 @@ number:
               id(relay_3).turn_off();
               if (id(g_cd2) <= 0) {
                 id(relay_2).turn_on();
-                id(regulator_opening).publish_state(3.0 * level - 200.0);
+                id(regulator_opening).publish_state(opening(level, t2, t3));
               } else {
                 id(relay_2).turn_off();
                 id(regulator_opening).publish_state(100.0);
@@ -96,7 +103,7 @@ number:
               id(relay_3).turn_off();
               if (id(g_cd1) <= 0) {
                 id(relay_1).turn_on();
-                id(regulator_opening).publish_state(3.0 * level - 100.0);
+                id(regulator_opening).publish_state(opening(level, t1, t2));
               } else {
                 id(relay_1).turn_off();
                 id(regulator_opening).publish_state(100.0);
@@ -106,7 +113,7 @@ number:
               id(relay_1).turn_off();
               id(relay_2).turn_off();
               id(relay_3).turn_off();
-              id(regulator_opening).publish_state(3.0 * level);
+              id(regulator_opening).publish_state(opening(level, 0.0, t1));
             }
 
   # --------------------------------------------------------------------------
